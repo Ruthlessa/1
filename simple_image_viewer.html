@@ -426,9 +426,13 @@
             return 'images3';
         }
 
-        // 获取图片URL
-        function getImageUrl(imageIndex) {
+        // 获取图片URL —— 主用 raw.githubusercontent，CDN 镜像作为兜底
+        function getImageUrl(imageIndex, mirror = false) {
             const folder = getImageFolder(imageIndex);
+            if (mirror) {
+                // jsDelivr gh 镜像：/gh/owner/repo@branch/path
+                return 'https://cdn.jsdelivr.net/gh/Ruthlessa/1@main/' + folder + '/' + imageIndex + '.jpg';
+            }
             return 'https://raw.githubusercontent.com/Ruthlessa/1/main/' + folder + '/' + imageIndex + '.jpg';
         }
         
@@ -445,31 +449,26 @@
         }
         
         // 加载图片函数
-        // 随机模式：失败自动换一张新图
-        // 指定模式（isSearch=true）：失败只重试同一编号，不换图
+        // 流程：raw URL -> jsDelivr 镜像 -> 报错
         function loadImage(imageIndex, container, isSearch = false) {
             let attempts = 0;
-            const MAX_SWITCH = 5;
-            const MAX_RETRY_SAME = 5;
-            const PER_IMG_TIMEOUT = 30000;
+            let useMirror = false;       // 当前是否走镜像
+            let loaded = false;
+            const MAX_SWITCH = 4;
+            const MAX_RETRY_SAME = 4;
+            const PER_IMG_TIMEOUT = 20000;
 
             function tryLoad(idx) {
-                const url = imageCache.has(idx) ? imageCache.get(idx) : getImageUrl(idx);
+                if (loaded) return;
+                const url = useMirror ? getImageUrl(idx, true) : getImageUrl(idx);
 
                 const img = new Image();
                 img.id = 'image';
                 img.className = 'lazy-loading';
-                img.src = url;
-                img.alt = isSearch ? '图片 ' + idx : '随机图片';
-
-                const timeoutId = setTimeout(() => {
-                    if (!img.complete) {
-                        handleFail(idx);
-                    }
-                }, PER_IMG_TIMEOUT);
-
+                img.referrerPolicy = 'no-referrer';
                 img.onload = function() {
-                    clearTimeout(timeoutId);
+                    if (loaded) return;
+                    loaded = true;
                     viewedImages.add(idx);
                     imageCache.set(idx, url);
                     saveCache();
@@ -487,63 +486,85 @@
                     `;
                     preloadImage();
                 };
-
                 img.onerror = function() {
-                    clearTimeout(timeoutId);
-                    handleFail(idx);
+                    if (loaded) return;
+                    failStep(idx);
                 };
+                // 关键：先绑定事件再设置 src，避免缓存命中时 onload 不触发
+                img.src = url;
+
+                const timeoutId = setTimeout(() => {
+                    if (loaded) return;
+                    // 用自然尺寸判断是否真的加载完了
+                    if (img.naturalWidth && img.naturalWidth > 0) {
+                        img.onload();
+                    } else {
+                        failStep(idx);
+                    }
+                }, PER_IMG_TIMEOUT);
+
+                // 保存 timeoutId 以便 onload 时清理
+                img._timeoutId = timeoutId;
+                img.onload = (function(orig) {
+                    return function() {
+                        clearTimeout(img._timeoutId);
+                        orig.apply(this, arguments);
+                    };
+                })(img.onload);
             }
 
-            function handleFail(failedIdx) {
+            function failStep(failedIdx) {
                 attempts++;
+                // 第一步：raw 失败，切到镜像重试同一张
+                if (!useMirror) {
+                    useMirror = true;
+                    setTimeout(() => tryLoad(failedIdx), 300);
+                    return;
+                }
+                // 第二步：镜像也失败，按模式处理
+                useMirror = false;
+
                 if (isSearch) {
-                    // 指定编号模式：重试同一张，失败超过 MAX_RETRY_SAME 就报错
-                    if (attempts <= MAX_RETRY_SAME) {
-                        setTimeout(() => tryLoad(failedIdx), 800 * attempts);
+                    if (attempts <= MAX_RETRY_SAME * 2) {
+                        setTimeout(() => tryLoad(failedIdx), 600 * attempts);
                     } else {
-                        const directUrl = getImageUrl(failedIdx);
-                        container.innerHTML = `
-                            <div class="fade-in" style="max-width: 420px; margin: 0 auto; text-align: center;">
-                                <div style="font-family: var(--mono); font-size: 0.7rem; letter-spacing: 0.3em; color: var(--coral); margin-bottom: 0.75rem;">ERROR · ${String(attempts).padStart(2, '0')} TRIES</div>
-                                <h3 style="font-family: var(--serif); font-style: italic; font-size: 1.6rem; color: var(--ink); margin-bottom: 0.5rem;">Frame ${failedIdx}.jpg unavailable</h3>
-                                <p style="color: var(--ink-soft); font-family: var(--mono); font-size: 0.8rem; margin-bottom: 1.5rem;">CDN cold-start or file missing</p>
-                                <div style="display: flex; gap: 0.75rem; justify-content: center; flex-wrap: wrap;">
-                                    <a href="${directUrl}" target="_blank"
-                                       style="display:inline-block; padding:0.7rem 1.4rem; background:var(--coral); color:#fff; border-radius:999px; text-decoration:none; font-family:var(--mono); font-size:0.75rem; letter-spacing:0.12em; text-transform:uppercase;">
-                                        Open original ↗
-                                    </a>
-                                    <div id="retry-btn" class="btn" style="cursor:pointer;">
-                                        <span>↻</span><span>Retry</span>
-                                    </div>
-                                </div>
-                            </div>
-                        `;
-                        const retryBtn = document.getElementById('retry-btn');
-                        if (retryBtn) {
-                            retryBtn.onclick = () => { attempts = 0; tryLoad(failedIdx); };
-                        }
+                        showError(failedIdx);
                     }
                 } else {
-                    // 随机模式：换一张新图
-                    if (attempts <= MAX_SWITCH) {
-                        const nextIdx = getRandomImageIndex();
-                        setTimeout(() => tryLoad(nextIdx), 400);
+                    if (attempts <= MAX_SWITCH * 2) {
+                        setTimeout(() => tryLoad(getRandomImageIndex()), 400);
                     } else {
-                        container.innerHTML = `
-                            <div class="fade-in" style="max-width: 420px; margin: 0 auto; text-align: center;">
-                                <div style="font-family: var(--mono); font-size: 0.7rem; letter-spacing: 0.3em; color: var(--coral); margin-bottom: 0.75rem;">NETWORK DOWN</div>
-                                <h3 style="font-family: var(--serif); font-style: italic; font-size: 1.6rem; color: var(--ink); margin-bottom: 0.5rem;">Stream interrupted</h3>
-                                <p style="color: var(--ink-soft); font-family: var(--mono); font-size: 0.8rem; margin-bottom: 1.5rem;">GitHub Raw CDN unreachable</p>
-                                <div id="retry-btn" class="btn btn-primary" style="cursor:pointer;">
-                                    <span>↻</span><span>Retry</span>
-                                </div>
-                            </div>
-                        `;
-                        const retryBtn = document.getElementById('retry-btn');
-                        if (retryBtn) {
-                            retryBtn.onclick = () => { attempts = 0; tryLoad(getRandomImageIndex()); };
-                        }
+                        showError(failedIdx);
                     }
+                }
+            }
+
+            function showError(failedIdx) {
+                const directUrl = getImageUrl(failedIdx);
+                const mirrorUrl = getImageUrl(failedIdx, true);
+                container.innerHTML = `
+                    <div class="fade-in" style="max-width: 420px; margin: 0 auto; text-align: center;">
+                        <div style="font-family: var(--mono); font-size: 0.7rem; letter-spacing: 0.3em; color: var(--coral); margin-bottom: 0.75rem;">ERROR · CDN UNREACHABLE</div>
+                        <h3 style="font-family: var(--serif); font-style: italic; font-size: 1.6rem; color: var(--ink); margin-bottom: 0.5rem;">Frame ${failedIdx}.jpg unavailable</h3>
+                        <p style="color: var(--ink-soft); font-family: var(--mono); font-size: 0.8rem; margin-bottom: 1.5rem;">Tried raw + jsDelivr mirror</p>
+                        <div style="display: flex; gap: 0.75rem; justify-content: center; flex-wrap: wrap;">
+                            <a href="${directUrl}" target="_blank"
+                               style="display:inline-block; padding:0.7rem 1.4rem; background:var(--coral); color:#fff; border-radius:999px; text-decoration:none; font-family:var(--mono); font-size:0.75rem; letter-spacing:0.12em; text-transform:uppercase;">
+                                Raw ↗
+                            </a>
+                            <a href="${mirrorUrl}" target="_blank"
+                               style="display:inline-block; padding:0.7rem 1.4rem; background:var(--sage); color:#fff; border-radius:999px; text-decoration:none; font-family:var(--mono); font-size:0.75rem; letter-spacing:0.12em; text-transform:uppercase;">
+                                jsDelivr ↗
+                            </a>
+                        </div>
+                        <div id="retry-btn" class="btn" style="cursor:pointer; margin-top: 1rem;">
+                            <span>↻</span><span>Retry</span>
+                        </div>
+                    </div>
+                `;
+                const retryBtn = document.getElementById('retry-btn');
+                if (retryBtn) {
+                    retryBtn.onclick = () => { attempts = 0; loaded = false; tryLoad(failedIdx); };
                 }
             }
 

@@ -39,10 +39,9 @@ jobs:
           TRIES="${{ github.event.inputs.max_tries || '60' }}"
           ./scripts/fetch_images.sh "$BATCH" "$TRIES"
 
-      - name: Update viewer references
+      - name: Regenerate viewer HTML
         run: |
-          chmod +x scripts/update_references.sh
-          ./scripts/update_references.sh
+          python3 scripts/generate_viewer.py
 
       - name: Commit and push new images
         run: |

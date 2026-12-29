@@ -22,8 +22,8 @@ for f in "${ROOT}"/images1 "${ROOT}"/images2 "${ROOT}"/images3 "${ROOT}"/images4
   fi
 done
 
-BATCH_SIZE="${1:-10}"
-MAX_TRIES="${2:-60}"
+BATCH_SIZE="${1:-1000}"
+MAX_TRIES="${2:-6000}"
 
 mkdir -p "${HASH_DIR}"
 touch "${HASH_FILE}"

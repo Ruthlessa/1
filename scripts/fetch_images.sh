@@ -12,6 +12,16 @@ ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 HASH_DIR="${ROOT}/.image_hashes"
 HASH_FILE="${HASH_DIR}/hashes.md5"
 
+# Tolerate existing empty files named images3/images4 (leftover from earlier
+# accidental file creation). If the path is a file but size is 0, replace
+# it with a real directory.
+for f in "${ROOT}"/images1 "${ROOT}"/images2 "${ROOT}"/images3 "${ROOT}"/images4 "${ROOT}"/images5 "${ROOT}"/images6 "${ROOT}"/images7 "${ROOT}"/images8 "${ROOT}"/images9; do
+  if [ -f "$f" ] && [ ! -s "$f" ]; then
+    echo "Removing empty stray file: $f"
+    rm -f "$f"
+  fi
+done
+
 BATCH_SIZE="${1:-10}"
 MAX_TRIES="${2:-60}"
 
@@ -60,7 +70,7 @@ while [ "$added" -lt "$BATCH_SIZE" ] && [ "$tries" -lt "$MAX_TRIES" ]; do
   fi
 
   # Must be a real JPEG
-  if ! file -b "$tmp" | grep -qi 'jpeg\|image data'; then
+  if ! file -b "$tmp" 2>/dev/null | grep -qi 'jpeg\|image data'; then
     echo "  [try ${tries}] not a valid image, skipping"
     rm -f "$tmp"
     continue
@@ -68,13 +78,17 @@ while [ "$added" -lt "$BATCH_SIZE" ] && [ "$tries" -lt "$MAX_TRIES" ]; do
 
   hash="$(md5sum "$tmp" | awk '{print $1}')"
 
-  if grep -q "^${hash}  " "$HASH_FILE"; then
+  if grep -q "^${hash}  " "$HASH_FILE" 2>/dev/null; then
     echo "  [try ${tries}] duplicate (md5 ${hash}), skipped"
     rm -f "$tmp"
     continue
   fi
 
   dir="$(target_dir "$idx")"
+  if [ -e "$dir" ] && [ ! -d "$dir" ]; then
+    echo "  [try ${tries}] removing stray file blocking directory: $dir"
+    rm -f "$dir"
+  fi
   mkdir -p "$dir"
   dest="${dir}/${idx}.jpg"
   mv "$tmp" "$dest"

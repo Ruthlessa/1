@@ -1,24 +1,9 @@
-# Cloudflare Workers 配置文件
-# 用于部署图片查看器
-
+# Cloudflare Workers 配置
 name = "image-viewer-worker"
-type = "javascript"
+main = "worker.js"
+compatibility_date = "2026-02-23"
+workers_dev = true
+send_metrics = false
 
-account_id = "YOUR_ACCOUNT_ID"  # 替换为你的Cloudflare账户ID
-workers_dev = true  # 使用workers.dev子域名
-route = ""  # 可选：自定义路由
-zone_id = ""  # 可选：如果使用自定义路由，需要提供zone_id
-
-[build]
-command = "echo 'No build needed'"
-
-[build.upload]
-format = "service-worker"
-
-# 环境变量（可选）
 [vars]
 SITE_NAME = "Image Viewer"
-DEBUG = false
-
-# 禁用遥测（可选）
-send_metrics = false

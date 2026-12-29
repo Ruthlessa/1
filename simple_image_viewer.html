@@ -164,9 +164,9 @@ footer a:hover { text-decoration: underline; }
             <aside class="info">
                 <h3>Index</h3>
                 <p>• 文件夹：<strong>images1、images2、images3</strong></p>
-                <p>• 图片数量：<strong>1540</strong> 张（images1: 750 张，images2: 750 张，images3: 40 张)</p>
+                <p>• 图片数量：<strong>1581</strong> 张（images1: 750 张，images2: 750 张，images3: 81 张)</p>
                 <p>• 文件格式：<strong>JPG</strong></p>
-                <p>• 命名格式：<strong>1.jpg - 1540.jpg</strong></p>
+                <p>• 命名格式：<strong>1.jpg - 1581.jpg</strong></p>
             </aside>
 
             <section>
@@ -183,7 +183,7 @@ footer a:hover { text-decoration: underline; }
                 <div class="search-box">
                     <h3>检索编号</h3>
                     <div style="display: flex; gap: 0.75rem; flex-wrap: wrap; align-items: center;">
-                        <input type="number" id="image-number" min="1" max="1540" placeholder="输入图片编号 (1-1540)">
+                        <input type="number" id="image-number" min="1" max="1581" placeholder="输入图片编号 (1-1581)">
                         <div id="search-btn" class="btn btn-accent"><span>→</span><span>检索</span></div>
                     </div>
                 </div>
@@ -196,7 +196,7 @@ footer a:hover { text-decoration: underline; }
     </footer>
 
     <script>
-        const totalImages = 1540;
+        const totalImages = 1581;
         const viewedImages = new Set();
         const imageCache = new Map();
         let preloadedImage = null;
@@ -225,7 +225,7 @@ footer a:hover { text-decoration: underline; }
         function getImageFolder(imageIndex) {
             if (imageIndex <= 750) return 'images1';
             if (imageIndex <= 1500) return 'images2';
-            if (imageIndex <= 1540) return 'images3';
+            if (imageIndex <= 1581) return 'images3';
             return 'images3';
         }
 

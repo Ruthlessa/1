@@ -1,0 +1,49 @@
+name: Fetch Random Images
+
+on:
+  schedule:
+    # Run every 12 hours (cron uses UTC)
+    - cron: '0 */12 * * *'
+  workflow_dispatch:
+    inputs:
+      batch_size:
+        description: 'How many new images to add this run'
+        required: false
+        default: '10'
+      max_tries:
+        description: 'Max download attempts to reach batch_size'
+        required: false
+        default: '60'
+
+permissions:
+  contents: write
+
+concurrency:
+  group: fetch-images
+  cancel-in-progress: false
+
+jobs:
+  fetch:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Fetch & dedup images
+        run: |
+          chmod +x scripts/fetch_images.sh
+          BATCH="${{ github.event.inputs.batch_size || '10' }}"
+          TRIES="${{ github.event.inputs.max_tries || '60' }}"
+          ./scripts/fetch_images.sh "$BATCH" "$TRIES"
+
+      - name: Commit and push new images
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add images*/ .image_hashes/
+          if git diff --staged --quiet; then
+            echo "No new images to commit."
+          else
+            git commit -m "chore(fetch): add new random images [automated]"
+            git push
+          fi

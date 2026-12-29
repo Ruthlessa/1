@@ -503,18 +503,25 @@
                     } else {
                         const directUrl = getImageUrl(failedIdx);
                         container.innerHTML = `
-                            <div class="fade-in">
-                                <p style="color: #e74c3c; font-weight: 600;">😞 图片 ${failedIdx}.jpg 加载失败</p>
-                                <p style="color: #666; margin-top: 0.5rem;">已重试 ${MAX_RETRY_SAME} 次，CDN 可能暂时较慢</p>
-                                <p style="margin-top: 1rem;">
+                            <div class="fade-in" style="max-width: 420px; margin: 0 auto; text-align: center;">
+                                <div style="font-family: var(--mono); font-size: 0.7rem; letter-spacing: 0.3em; color: var(--coral); margin-bottom: 0.75rem;">ERROR · ${String(attempts).padStart(2, '0')} TRIES</div>
+                                <h3 style="font-family: var(--serif); font-style: italic; font-size: 1.6rem; color: var(--ink); margin-bottom: 0.5rem;">Frame ${failedIdx}.jpg unavailable</h3>
+                                <p style="color: var(--ink-soft); font-family: var(--mono); font-size: 0.8rem; margin-bottom: 1.5rem;">CDN cold-start or file missing</p>
+                                <div style="display: flex; gap: 0.75rem; justify-content: center; flex-wrap: wrap;">
                                     <a href="${directUrl}" target="_blank"
-                                       style="display:inline-block; padding:0.6rem 1.2rem; background:#e0572a; color:#fff; border-radius:999px; text-decoration:none; font-family:monospace; font-size:0.8rem; letter-spacing:0.1em;">
-                                        直接打开原图 →
+                                       style="display:inline-block; padding:0.7rem 1.4rem; background:var(--coral); color:#fff; border-radius:999px; text-decoration:none; font-family:var(--mono); font-size:0.75rem; letter-spacing:0.12em; text-transform:uppercase;">
+                                        Open original ↗
                                     </a>
-                                </p>
-                                <p style="color: #999; margin-top: 0.75rem; font-size:0.8rem;">或刷新页面 / 稍等片刻再检索</p>
+                                    <div id="retry-btn" class="btn" style="cursor:pointer;">
+                                        <span>↻</span><span>Retry</span>
+                                    </div>
+                                </div>
                             </div>
                         `;
+                        const retryBtn = document.getElementById('retry-btn');
+                        if (retryBtn) {
+                            retryBtn.onclick = () => { attempts = 0; tryLoad(failedIdx); };
+                        }
                     }
                 } else {
                     // 随机模式：换一张新图
@@ -523,12 +530,19 @@
                         setTimeout(() => tryLoad(nextIdx), 400);
                     } else {
                         container.innerHTML = `
-                            <div class="fade-in">
-                                <p style="color: #e74c3c; font-weight: 600;">😞 连续 ${MAX_SWITCH} 张加载失败</p>
-                                <p style="color: #666; margin-top: 0.5rem;">网络或 GitHub Raw CDN 暂时不可用</p>
-                                <p style="color: #666; margin-top: 0.5rem;">请稍后再试</p>
+                            <div class="fade-in" style="max-width: 420px; margin: 0 auto; text-align: center;">
+                                <div style="font-family: var(--mono); font-size: 0.7rem; letter-spacing: 0.3em; color: var(--coral); margin-bottom: 0.75rem;">NETWORK DOWN</div>
+                                <h3 style="font-family: var(--serif); font-style: italic; font-size: 1.6rem; color: var(--ink); margin-bottom: 0.5rem;">Stream interrupted</h3>
+                                <p style="color: var(--ink-soft); font-family: var(--mono); font-size: 0.8rem; margin-bottom: 1.5rem;">GitHub Raw CDN unreachable</p>
+                                <div id="retry-btn" class="btn btn-primary" style="cursor:pointer;">
+                                    <span>↻</span><span>Retry</span>
+                                </div>
                             </div>
                         `;
+                        const retryBtn = document.getElementById('retry-btn');
+                        if (retryBtn) {
+                            retryBtn.onclick = () => { attempts = 0; tryLoad(getRandomImageIndex()); };
+                        }
                     }
                 }
             }

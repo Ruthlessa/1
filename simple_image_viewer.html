@@ -450,8 +450,8 @@
         function loadImage(imageIndex, container, isSearch = false) {
             let attempts = 0;
             const MAX_SWITCH = 5;
-            const MAX_RETRY_SAME = 3;
-            const PER_IMG_TIMEOUT = 15000;
+            const MAX_RETRY_SAME = 5;
+            const PER_IMG_TIMEOUT = 30000;
 
             function tryLoad(idx) {
                 const url = imageCache.has(idx) ? imageCache.get(idx) : getImageUrl(idx);
@@ -499,13 +499,20 @@
                 if (isSearch) {
                     // 指定编号模式：重试同一张，失败超过 MAX_RETRY_SAME 就报错
                     if (attempts <= MAX_RETRY_SAME) {
-                        setTimeout(() => tryLoad(failedIdx), 600);
+                        setTimeout(() => tryLoad(failedIdx), 800 * attempts);
                     } else {
+                        const directUrl = getImageUrl(failedIdx);
                         container.innerHTML = `
                             <div class="fade-in">
                                 <p style="color: #e74c3c; font-weight: 600;">😞 图片 ${failedIdx}.jpg 加载失败</p>
-                                <p style="color: #666; margin-top: 0.5rem;">可能该编号暂无对应文件，或网络/CDN 暂时不可用</p>
-                                <p style="color: #666; margin-top: 0.5rem;">请稍后再试</p>
+                                <p style="color: #666; margin-top: 0.5rem;">已重试 ${MAX_RETRY_SAME} 次，CDN 可能暂时较慢</p>
+                                <p style="margin-top: 1rem;">
+                                    <a href="${directUrl}" target="_blank"
+                                       style="display:inline-block; padding:0.6rem 1.2rem; background:#e0572a; color:#fff; border-radius:999px; text-decoration:none; font-family:monospace; font-size:0.8rem; letter-spacing:0.1em;">
+                                        直接打开原图 →
+                                    </a>
+                                </p>
+                                <p style="color: #999; margin-top: 0.75rem; font-size:0.8rem;">或刷新页面 / 稍等片刻再检索</p>
                             </div>
                         `;
                     }

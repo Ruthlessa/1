@@ -316,9 +316,9 @@
             <div class="info">
                 <h3>📁 图片文件夹信息</h3>
                 <p>• 文件夹：<strong>images1、images2、images3</strong></p>
-                <p>• 图片数量：<strong>1521</strong> 张</p>
+                <p>• 图片数量：<strong>1525</strong> 张（images1: 750 张，images2: 750 张，images3: 25 张）</p>
                 <p>• 文件格式：<strong>JPG</strong></p>
-                <p>• 命名格式：<strong>1.jpg - 1499.jpg</strong></p>
+                <p>• 命名格式：<strong>1.jpg - 1525.jpg</strong></p>
             </div>
             
             <div class="image-box">
@@ -345,7 +345,7 @@
                         🔍 查询指定图片
                     </h3>
                     <div style="display: flex; gap: 1rem; flex-wrap: wrap; justify-content: center;">
-                        <input type="number" id="image-number" min="1" max="1499" placeholder="输入图片编号 (1-1499)" style="flex: 1; min-width: 200px; padding: 0.8rem 1.2rem; border: 2px solid var(--gray-color); border-radius: var(--border-radius-md); font-size: 1rem;">
+                        <input type="number" id="image-number" min="1" max="1525" placeholder="输入图片编号 (1-1525)" style="flex: 1; min-width: 200px; padding: 0.8rem 1.2rem; border: 2px solid var(--gray-color); border-radius: var(--border-radius-md); font-size: 1rem;">
                         <div id="search-btn" class="btn btn-accent" style="padding: 0.8rem 1.5rem; min-width: 100px;">
                             <span>🔎</span>
                             <span>查询</span>
@@ -365,7 +365,7 @@
     
     <script>
         // 当前图片总数
-        const totalImages = 1521;
+        const totalImages = 1525;
         // 已查看图片集合
         const viewedImages = new Set();
         // 加载超时时间（毫秒）
@@ -419,6 +419,13 @@
         }
         
 
+        function getImageFolder(imageIndex) {
+            if (imageIndex <= 750) return 'images1';
+            if (imageIndex <= 1500) return 'images2';
+            if (imageIndex <= 1525) return 'images3';
+            return 'images3';
+        }
+
         // 获取图片URL
         function getImageUrl(imageIndex) {
             const folder = getImageFolder(imageIndex);
@@ -437,79 +444,71 @@
             };
         }
         
-        // 加载图片函数（带重试机制）
+        // 加载图片函数（失败自动换一张新图重试）
         function loadImage(imageIndex, container, isSearch = false) {
-            let retries = 0;
-            let imageUrl = getImageUrl(imageIndex);
-            
-            // 检查缓存
-            if (imageCache.has(imageIndex)) {
-                imageUrl = imageCache.get(imageIndex);
-            }
-            
-            function attemptLoad() {
-                // 创建图片元素
+            let attempts = 0;
+            const MAX_SWITCH = 5;   // 最多换 5 张不同的图
+            const PER_IMG_TIMEOUT = 15000;
+
+            function tryLoad(idx) {
+                const url = imageCache.has(idx) ? imageCache.get(idx) : getImageUrl(idx);
+
                 const img = new Image();
                 img.id = 'image';
                 img.className = 'lazy-loading';
-                img.src = imageUrl;
-                img.alt = isSearch ? '图片 ' + imageIndex : '随机图片';
-                
-                // 设置加载超时
+                img.src = url;
+                img.alt = isSearch ? '图片 ' + idx : '随机图片';
+
                 const timeoutId = setTimeout(() => {
                     if (!img.complete) {
-                        handleError('timeout');
+                        failAndNext(idx);
                     }
-                }, LOAD_TIMEOUT);
-                
+                }, PER_IMG_TIMEOUT);
+
                 img.onload = function() {
                     clearTimeout(timeoutId);
-                    // 图片加载完成
-                    viewedImages.add(imageIndex);
-                    imageCache.set(imageIndex, imageUrl);
+                    viewedImages.add(idx);
+                    imageCache.set(idx, url);
                     saveCache();
-                    
+
                     container.innerHTML = `
                         <div class="fade-in">
-                            <img id="image" src="${imageUrl}" alt="${isSearch ? '图片 ' + imageIndex : '随机图片'}" class="loaded">
+                            <img id="image" src="${url}" alt="${isSearch ? '图片 ' + idx : '随机图片'}" class="loaded">
                             <p style="margin-top: 1rem; font-size: 1rem; color: #666; font-weight: 500;">
-                                图片 ${imageIndex}.jpg <span style="opacity: 0.7;">(共 ${totalImages} 张)</span>
+                                图片 ${idx}.jpg <span style="opacity: 0.7;">(共 ${totalImages} 张)</span>
                             </p>
                             <p style="margin-top: 0.5rem; font-size: 0.9rem; color: var(--primary-color);">
                                 已探索 ${viewedImages.size} 张不同图片
                             </p>
                         </div>
                     `;
+                    preloadImage();
                 };
-                
+
                 img.onerror = function() {
                     clearTimeout(timeoutId);
-                    handleError('error');
+                    failAndNext(idx);
                 };
             }
-            
-            function handleError(errorType) {
-                retries++;
-                if (retries <= MAX_RETRIES) {
-                    // 重试加载
-                    setTimeout(() => {
-                        attemptLoad();
-                    }, 1000 * retries); // 指数退避
+
+            function failAndNext(failedIdx) {
+                attempts++;
+                if (attempts <= MAX_SWITCH) {
+                    // 随机换一张没看过的新图
+                    const nextIdx = getRandomImageIndex();
+                    setTimeout(() => tryLoad(nextIdx), 400);
                 } else {
-                    // 达到最大重试次数
                     container.innerHTML = `
                         <div class="fade-in">
-                            <p style="color: #e74c3c; font-weight: 600;">😞 图片加载失败</p>
-                            <p style="color: #666; margin-top: 0.5rem;">已尝试 ${MAX_RETRIES} 次，网络可能不稳定</p>
+                            <p style="color: #e74c3c; font-weight: 600;">😞 连续 ${MAX_SWITCH} 张加载失败</p>
+                            <p style="color: #666; margin-top: 0.5rem;">网络或 GitHub Raw CDN 暂时不可用</p>
                             <p style="color: #666; margin-top: 0.5rem;">请稍后再试</p>
                         </div>
                     `;
-                    // 预加载下一张
-                    preloadImage();
                 }
             }
-            
-            attemptLoad();
+
+            tryLoad(imageIndex);
         }
         
         // 查看随机图片

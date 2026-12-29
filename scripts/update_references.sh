@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Auto-update references (image total + folder mapping) after new images are added.
-# Patches simple_image_viewer.html in-place.
+# Auto-update references (image total + folder mapping + header text +
+# input max) after new images are added. Patches simple_image_viewer.html.
 
 set -euo pipefail
 
@@ -56,31 +56,51 @@ new_block = f"""{mapping_js}
 with open(html_path, 'r', encoding='utf-8') as f:
     s = f.read()
 
-# Patch totalImages
-s, n_total = re.subn(r'const\s+totalImages\s*=\s*\d+\s*;',
-                     f'const totalImages = {total};', s, count=1)
-# Patch getImageUrl block (and replace any inline getImageFolder)
-s, n_block = re.subn(
-    r'        // 获取图片URL\n        function getImageUrl\(imageIndex\) \{\n.*?\n        \}',
-    new_block, s, count=1, flags=re.DOTALL)
+counts_text = '（' + '，'.join(f"{folder}: {max_i - min_i + 1} 张"
+                              for min_i, max_i, folder in windows) + '）'
+folder_disp = '、'.join(w[2] for w in windows)
+
+# 3) Patch all hard-coded references
+patches = [
+    # totalImages const
+    (r'const\s+totalImages\s*=\s*\d+\s*;',
+     f'const totalImages = {total};'),
+    # getImageUrl block
+    (r'        // 获取图片URL\n        function getImageUrl\(imageIndex\) \{\n.*?\n        \}',
+     new_block),
+    # Header: folder line
+    (r'<p>•\s*文件夹：<strong>.*?</strong>\s*(?:和\s*<strong>.*?</strong>)*</p>',
+     f'<p>• 文件夹：<strong>{folder_disp}</strong></p>'),
+    # Header: count line (with optional per-folder breakdown)
+    (r'<p>•\s*图片数量：<strong>\d+</strong>\s*张[^<]*</p>',
+     f'<p>• 图片数量：<strong>{total}</strong> 张{counts_text}</p>'),
+    # Header: naming format line
+    (r'<p>•\s*命名格式：<strong>[^<]*</strong></p>',
+     f'<p>• 命名格式：<strong>1.jpg - {total}.jpg</strong></p>'),
+    # Input max attribute
+    (r'(<input type="number" id="image-number"[^>]*\bmax=")\d+(")',
+     f'\\g<1>{total}\\g<2>'),
+    # Input placeholder
+    (r'(placeholder="输入图片编号 \()\d+-\d+(\)")',
+     f'\\g<1>1-{total}\\g<2>'),
+]
 
 # Drop any pre-existing getImageFolder helper to avoid duplicate definition.
 s, n_old = re.subn(
     r'\n        function getImageFolder\(imageIndex\) \{\n.*?\n        \}\n',
     '\n', s, count=1, flags=re.DOTALL)
 
-# Patch header text
-folder_disp = '、'.join(w[2] for w in windows)
-s, n_folders = re.subn(
-    r'<p>•\s*文件夹：<strong>.*?</strong>\s*(?:和\s*<strong>.*?</strong>)*</p>',
-    f'<p>• 文件夹：<strong>{folder_disp}</strong></p>', s, count=1)
-s, n_count = re.subn(
-    r'<p>•\s*图片数量：<strong>\d+</strong>\s*张[^<]*</p>',
-    f'<p>• 图片数量：<strong>{total}</strong> 张</p>', s, count=1)
+results = []
+for pat, repl in patches:
+    s, n = re.subn(pat, repl, s, count=1, flags=re.DOTALL if 'function' in pat else 0)
+    results.append(n)
 
 with open(html_path, 'w', encoding='utf-8') as f:
     f.write(s)
 
-print(f'Patched: totalImages={n_total}, getImageUrl={n_block}, '
-      f'old_helper_removed={n_old}, folders_text={n_folders}, count_text={n_count}')
+labels = ['totalImages', 'getImageUrl', 'folders_text', 'count_text',
+          'naming_format', 'input_max', 'input_placeholder']
+for label, n in zip(labels, results):
+    print(f'  {label}: {n}')
+print(f'  old_helper_removed: {n_old}')
 PY

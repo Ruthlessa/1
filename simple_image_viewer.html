@@ -444,10 +444,13 @@
             };
         }
         
-        // 加载图片函数（失败自动换一张新图重试）
+        // 加载图片函数
+        // 随机模式：失败自动换一张新图
+        // 指定模式（isSearch=true）：失败只重试同一编号，不换图
         function loadImage(imageIndex, container, isSearch = false) {
             let attempts = 0;
-            const MAX_SWITCH = 5;   // 最多换 5 张不同的图
+            const MAX_SWITCH = 5;
+            const MAX_RETRY_SAME = 3;
             const PER_IMG_TIMEOUT = 15000;
 
             function tryLoad(idx) {
@@ -461,7 +464,7 @@
 
                 const timeoutId = setTimeout(() => {
                     if (!img.complete) {
-                        failAndNext(idx);
+                        handleFail(idx);
                     }
                 }, PER_IMG_TIMEOUT);
 
@@ -487,24 +490,39 @@
 
                 img.onerror = function() {
                     clearTimeout(timeoutId);
-                    failAndNext(idx);
+                    handleFail(idx);
                 };
             }
 
-            function failAndNext(failedIdx) {
+            function handleFail(failedIdx) {
                 attempts++;
-                if (attempts <= MAX_SWITCH) {
-                    // 随机换一张没看过的新图
-                    const nextIdx = getRandomImageIndex();
-                    setTimeout(() => tryLoad(nextIdx), 400);
+                if (isSearch) {
+                    // 指定编号模式：重试同一张，失败超过 MAX_RETRY_SAME 就报错
+                    if (attempts <= MAX_RETRY_SAME) {
+                        setTimeout(() => tryLoad(failedIdx), 600);
+                    } else {
+                        container.innerHTML = `
+                            <div class="fade-in">
+                                <p style="color: #e74c3c; font-weight: 600;">😞 图片 ${failedIdx}.jpg 加载失败</p>
+                                <p style="color: #666; margin-top: 0.5rem;">可能该编号暂无对应文件，或网络/CDN 暂时不可用</p>
+                                <p style="color: #666; margin-top: 0.5rem;">请稍后再试</p>
+                            </div>
+                        `;
+                    }
                 } else {
-                    container.innerHTML = `
-                        <div class="fade-in">
-                            <p style="color: #e74c3c; font-weight: 600;">😞 连续 ${MAX_SWITCH} 张加载失败</p>
-                            <p style="color: #666; margin-top: 0.5rem;">网络或 GitHub Raw CDN 暂时不可用</p>
-                            <p style="color: #666; margin-top: 0.5rem;">请稍后再试</p>
-                        </div>
-                    `;
+                    // 随机模式：换一张新图
+                    if (attempts <= MAX_SWITCH) {
+                        const nextIdx = getRandomImageIndex();
+                        setTimeout(() => tryLoad(nextIdx), 400);
+                    } else {
+                        container.innerHTML = `
+                            <div class="fade-in">
+                                <p style="color: #e74c3c; font-weight: 600;">😞 连续 ${MAX_SWITCH} 张加载失败</p>
+                                <p style="color: #666; margin-top: 0.5rem;">网络或 GitHub Raw CDN 暂时不可用</p>
+                                <p style="color: #666; margin-top: 0.5rem;">请稍后再试</p>
+                            </div>
+                        `;
+                    }
                 }
             }
 

@@ -2,16 +2,15 @@ name: Fetch Random Images
 
 on:
   schedule:
-    # Run every 12 hours (cron uses UTC)
-    - cron: '0 */12 * * *'
+    - cron: '0 */12 * * *'   # 每 12 小时跑一次（UTC）
   workflow_dispatch:
     inputs:
       batch_size:
-        description: 'How many new images to add this run'
+        description: '本次要拉多少张新图'
         required: false
         default: '10'
       max_tries:
-        description: 'Max download attempts to reach batch_size'
+        description: '最多下载尝试次数'
         required: false
         default: '60'
 
@@ -35,15 +34,14 @@ jobs:
       - name: Fetch & dedup images
         run: |
           chmod +x scripts/fetch_images.sh
-          BATCH="${{ github.event.inputs.batch_size || '10' }}"
-          TRIES="${{ github.event.inputs.max_tries || '60' }}"
-          ./scripts/fetch_images.sh "$BATCH" "$TRIES"
+          ./scripts/fetch_images.sh \
+            "${{ github.event.inputs.batch_size || '10' }}" \
+            "${{ github.event.inputs.max_tries || '60' }}"
 
       - name: Regenerate viewer HTML
-        run: |
-          python3 scripts/generate_viewer.py
+        run: python3 scripts/generate_viewer.py
 
-      - name: Commit and push new images
+      - name: Commit and push
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
@@ -52,12 +50,7 @@ jobs:
             echo "No new images to commit."
           else
             git commit -m "chore(fetch): add new random images & update viewer [automated]"
-            # Rebase on top of the latest remote main so we don't get non-fast-forward.
             git fetch origin main
-            git rebase origin/main || {
-              echo "Rebase conflict; aborting."
-              git rebase --abort
-              git pull --rebase origin main || true
-            }
+            git rebase origin/main || { git rebase --abort; git pull --rebase origin main || true; }
             git push origin HEAD:main
           fi

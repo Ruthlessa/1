@@ -315,8 +315,8 @@
         <div class="container">
             <div class="info">
                 <h3>📁 图片文件夹信息</h3>
-                <p>• 文件夹：<strong>images1</strong> 和 <strong>images2</strong></p>
-                <p>• 图片数量：<strong>1499</strong> 张（images1: 750 张, images2: 749 张）</p>
+                <p>• 文件夹：<strong>images1、images2、images3</strong></p>
+                <p>• 图片数量：<strong>1521</strong> 张</p>
                 <p>• 文件格式：<strong>JPG</strong></p>
                 <p>• 命名格式：<strong>1.jpg - 1499.jpg</strong></p>
             </div>
@@ -365,7 +365,7 @@
     
     <script>
         // 当前图片总数
-        const totalImages = 1499;
+        const totalImages = 1521;
         // 已查看图片集合
         const viewedImages = new Set();
         // 加载超时时间（毫秒）
@@ -418,10 +418,11 @@
             return randomIndex;
         }
         
+
         // 获取图片URL
         function getImageUrl(imageIndex) {
-            const folder = imageIndex <= 750 ? 'images1' : 'images2';
-            return 'https://raw.githubusercontent.com/MCQA2580/1/main/' + folder + '/' + imageIndex + '.jpg';
+            const folder = getImageFolder(imageIndex);
+            return 'https://raw.githubusercontent.com/Ruthlessa/1/main/' + folder + '/' + imageIndex + '.jpg';
         }
         
         // 预加载图片

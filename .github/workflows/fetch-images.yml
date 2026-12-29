@@ -28,6 +28,9 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          token: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Fetch & dedup images
         run: |
@@ -36,14 +39,26 @@ jobs:
           TRIES="${{ github.event.inputs.max_tries || '60' }}"
           ./scripts/fetch_images.sh "$BATCH" "$TRIES"
 
+      - name: Update viewer references
+        run: |
+          chmod +x scripts/update_references.sh
+          ./scripts/update_references.sh
+
       - name: Commit and push new images
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
-          git add images*/ .image_hashes/
+          git add images*/ .image_hashes/ simple_image_viewer.html
           if git diff --staged --quiet; then
             echo "No new images to commit."
           else
-            git commit -m "chore(fetch): add new random images [automated]"
-            git push
+            git commit -m "chore(fetch): add new random images & update viewer [automated]"
+            # Rebase on top of the latest remote main so we don't get non-fast-forward.
+            git fetch origin main
+            git rebase origin/main || {
+              echo "Rebase conflict; aborting."
+              git rebase --abort
+              git pull --rebase origin main || true
+            }
+            git push origin HEAD:main
           fi
